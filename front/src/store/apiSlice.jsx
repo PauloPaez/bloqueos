@@ -28,6 +28,16 @@ export const objetosApi = createApi({
       }),
       invalidatesTags: ["Habilitaciones", "Escuelas"],
     }),
+    // El historial depende de los cierres: cerrar o reabrir un período invalida "Habilitaciones" y lo recarga.
+    getPeriodosHistoricos: builder.query({
+      query: () => "bloqueados-historicos/?page=1&page_size=100",
+      providesTags: ["Habilitaciones"],
+    }),
+    getBloqueadosHistoricos: builder.query({
+      query: ({ habilitacionId, page, page_size }) =>
+        `bloqueados-historicos/${habilitacionId}/?page=${page}&page_size=${page_size}`,
+      providesTags: ["Habilitaciones"],
+    }),
 	reabrirHabilitacion: builder.mutation({
 		query: (id) => ({
 			url: `habilitaciones/${id}/reabrir/`,
@@ -347,6 +357,8 @@ export const {
     useGetCantidadEscuelasBloqueadasQuery,
     useGetCierrePeriodoEscuelasQuery,
     useCerrarPeriodoEscuelasMutation,
+    useGetPeriodosHistoricosQuery,
+    useGetBloqueadosHistoricosQuery,
 	useReabrirHabilitacionMutation,
 	useGetHabilitacionesQuery,
 	usePostHabilitacionesMutation,

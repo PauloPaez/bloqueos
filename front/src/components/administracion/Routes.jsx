@@ -17,6 +17,7 @@ import ActualizarRutas from "./Rutas/ActualizarRutas";
 import ListarRutas from "./Rutas/ListarRutas";
 import ActualizarPersonas from "../Personas/ActualizarPersonas";
 import ListarPersonas from "../Personas/ListarPersonas";
+import ListarBloqueadosHistoricos from "../Historial/ListarBloqueadosHistoricos";
 const ProtectedRoutes = () => {
   const accesos = useSelector((state) => state.acceso.user);
 
@@ -41,6 +42,7 @@ const ProtectedRoutes = () => {
     "/Rutas/ListarRutas": ListarRutas,
     "/Personas/ActualizarPersonas": ActualizarPersonas,
     "/Personas/ListarPersonas": ListarPersonas,
+    "/Historial/ListarBloqueadosHistoricos": ListarBloqueadosHistoricos,
   };
 
   return (

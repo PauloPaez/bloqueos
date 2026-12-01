@@ -1,5 +1,8 @@
+from datetime import timezone
+
 from bson import ObjectId
 from scripts.conf.engine import get_collection
+from scripts.schemas.escuelas import escuelasSh
 
 
 async def guardar_bloqueados_historicos(habilitacion, fecha_cierre_real, bloqueados=None):
@@ -41,8 +44,9 @@ async def listar_periodos_historicos(page, page_size):
     ).limit(page_size).to_list(length=page_size)
     return {
         "data": [
+            # Se guardó en UTC, pero Mongo la devuelve sin zona: se marca para que el front la muestre en hora local.
             {"id": str(item["_id"]), "periodo": item["periodo"],
-             "fecha_cierre_real": item["fecha_cierre_real"],
+             "fecha_cierre_real": item["fecha_cierre_real"].replace(tzinfo=timezone.utc),
              "cantidad_bloqueadas": item["cantidad_bloqueadas"]}
             for item in documentos
         ],
@@ -52,7 +56,7 @@ async def listar_periodos_historicos(page, page_size):
 
 
 async def consultar_bloqueados_historicos(habilitacion_id, page, page_size):
-    """Devuelve la copia completa de las acreditaciones de un cierre confirmado, sin consultar Escuelas."""
+    """Devuelve las acreditaciones copiadas en un cierre confirmado, con el formato del listado de acreditaciones, sin consultar Escuelas."""
     if not ObjectId.is_valid(habilitacion_id):
         raise ValueError("El ID del cierre no es válido.")
     habilitacion = await get_collection("Habilitaciones").find_one({
@@ -64,15 +68,12 @@ async def consultar_bloqueados_historicos(habilitacion_id, page, page_size):
     documentos = await coleccion.find({"habilitacion_id": str(habilitacion["_id"])}).sort(
         "_id", 1
     ).skip((page - 1) * page_size).limit(page_size).to_list(length=page_size)
-    # Se conservan todos los campos de la copia; solo se adapta el identificador para la respuesta JSON.
-    data = []
-    for item in documentos:
-        documento = dict(item)
-        documento["id"] = str(documento.pop("_id"))
-        data.append(documento)
+    # Mismo formato que el listado de acreditaciones: así la pantalla muestra importe, padrón y tipo de archivo formateados.
+    data = [escuelasSh(item) for item in documentos]
     total = habilitacion["cantidad_bloqueadas"]
     return {
-        "periodo": habilitacion["periodo"], "fecha_cierre_real": habilitacion["fecha_cierre_real"],
+        "periodo": habilitacion["periodo"],
+        "fecha_cierre_real": habilitacion["fecha_cierre_real"].replace(tzinfo=timezone.utc),
         "data": data, "total": total, "page": page, "page_size": page_size,
         "total_pages": (total + page_size - 1) // page_size,
     }

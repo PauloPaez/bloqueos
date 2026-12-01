@@ -1,0 +1,9 @@
+.historial-selector {
+  max-width: 28rem;
+  margin-bottom: 1rem;
+}
+
+/* Las filas del historial no se editan: sin el puntero de mano de tables.css */
+.historial-tabla tbody tr:hover {
+  cursor: default;
+}
