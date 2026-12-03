@@ -1,5 +1,7 @@
+from bson import ObjectId
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
+from scripts.querys.bloqueados_historicos import obtener_bloqueados_cierre
 from scripts.querys.escuelas import search_escuelas_in_db
 from scripts.querys.habilitaciones import search_habilitaciones_in_db
 from scripts.querys.motivos import get_motivos
@@ -13,9 +15,15 @@ routerDocs = APIRouter(prefix="/generardoc", tags=["Generacion de documentos"])
 #X.B.S.J es para Banco San Juan, X puede ser S de suplentes o T de titulares.
 
 @routerDocs.post("/")
-async def generarDocumento():
-    """**Este endpoint genera documentos DOCX**"""
-    resultado = await search_escuelas_in_db({"bloqueo": True, "activo": True})
+async def generarDocumento(habilitacion_id: str | None = None):
+    """**Este endpoint genera documentos DOCX**. Con habilitacion_id usa los bloqueados de ese cierre; sin él, los actuales."""
+    if habilitacion_id is None:
+        resultado = await search_escuelas_in_db({"bloqueo": True, "activo": True})
+    else:
+        try:
+            resultado = await obtener_bloqueados_cierre(habilitacion_id)
+        except RuntimeError as e:
+            raise HTTPException(status_code=500, detail=str(e))
 
     if not resultado:
         raise HTTPException(
@@ -32,9 +40,12 @@ async def generarDocumento():
     archivos = []
     for concepto, escuelas in grupos.items():
         periodo = escuelas[0]["periodo"]
-        habilitaciones = await search_habilitaciones_in_db(
-            {"periodo": periodo, "activo": True}
-        )
+        if habilitacion_id is None:
+            filtro_habilitacion = {"periodo": periodo, "activo": True}
+        else:
+            # La fecha de pago sale del cierre elegido, aunque su habilitación se haya desactivado después.
+            filtro_habilitacion = {"_id": ObjectId(habilitacion_id)}
+        habilitaciones = await search_habilitaciones_in_db(filtro_habilitacion)
         if len(habilitaciones) != 1:
             raise HTTPException(
                 status_code=400,

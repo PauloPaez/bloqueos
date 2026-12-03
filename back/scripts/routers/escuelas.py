@@ -9,6 +9,7 @@ from scripts.models.escuelas import (
     EscuelasResponse,
     EscuelasSearchResponse,
 )
+from scripts.querys.bloqueados_historicos import obtener_bloqueados_cierre
 from scripts.querys.escuelas import (
     add_escuelas,
     # desbloquear_escuelas_por_dni,
@@ -20,10 +21,13 @@ from scripts.querys.escuelas import (
     search_escuelas_in_db,
     search_escuelas_paginado,
 )
+from scripts.querys.habilitaciones import (
+    cerrar_habilitacion_periodo,
+    consultar_cierre_periodo,
+)
 from scripts.querys.motivos import get_motivos
 from scripts.schemas.escuelas import EscuelasPatch
 from scripts.schemas.schemaHabilitaciones import CerrarPeriodoRequest
-from scripts.querys.habilitaciones import consultar_cierre_periodo, cerrar_habilitacion_periodo
 from utils.formateoDatos import agrupar_por_concepto
 from utils.generacionExcel import generar_excel_bajas
 from utils.generacionZip import crear_zip
@@ -31,6 +35,7 @@ from utils.generacionZip import crear_zip
 # Importa desde el módulo externo
 from utils.websockets_manager import notify_clients
 
+#Escuelas es en realidad acreditaciones
 escuelas = APIRouter()
 
 
@@ -195,12 +200,16 @@ async def get_TN_distinct(campo: str):
 
 @escuelas.post("/escuelas/generar-excel-bloqueados")
 async def generarExcelBloqueados(
-    periodo: str | None = None, fecha_pago: str | None = None
+    periodo: str | None = None, fecha_pago: str | None = None, habilitacion_id: str | None = None
 ):
-    """Genera la planilla de bajas para el período y fecha indicados. Los parametros de entrada son opcionales"""
+    """Genera la planilla de bajas para el período y fecha indicados. Los parametros de entrada son opcionales.
+    Con habilitacion_id usa los bloqueados de ese cierre; sin él, los actuales."""
     try:
         # 1. Obtener la data (lista de diccionarios)
-        resultado = await search_escuelas_in_db({"bloqueo": True, "activo": True})
+        if habilitacion_id is None:
+            resultado = await search_escuelas_in_db({"bloqueo": True, "activo": True})
+        else:
+            resultado = await obtener_bloqueados_cierre(habilitacion_id)
 
         if not resultado:
             raise HTTPException(
@@ -241,6 +250,8 @@ async def generarExcelBloqueados(
 
     except HTTPException:
         raise
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
         print(f"ERROR: {e}")
         raise HTTPException(

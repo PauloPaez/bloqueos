@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Download } from "lucide-react";
+import { toast } from "sonner";
 import {
   useGetPeriodosHistoricosQuery,
   useGetBloqueadosHistoricosQuery,
 } from "../../store/apiSlice";
+import { API_BASE_URL } from "../../config/api";
+import { descargarArchivo } from "../../common/descargarArchivo";
 import { formularioCampos } from "../Escuelas/FormularioListar";
 import Pagination from "../Pagination/Pagination";
 import "../../common/tables.css";
@@ -22,6 +26,50 @@ const valorCelda = (item, campo) => {
   return item[campo.name];
 };
 
+// Documentos que se pueden descargar de un cierre. Son los mismos endpoints que usa Acreditaciones.
+const documentos = [
+  { nombre: "DOCX", ruta: "generardoc/", archivo: "bajas_acreditaciones_docx.zip" },
+  { nombre: "EXCEL", ruta: "escuelas/generar-excel-bloqueados", archivo: "bajas_acreditaciones_excel.zip" },
+];
+
+// Botones de descarga de un cierre. Siempre envían su ID: sin él, el backend descargaría los bloqueados actuales.
+const BotonesDescarga = ({ cierre }) => {
+  const [descargando, setDescargando] = useState(null);
+
+  const descargar = async ({ nombre, ruta, archivo }) => {
+    setDescargando(nombre);
+    try {
+      await descargarArchivo({
+        url: `${API_BASE_URL}${ruta}?habilitacion_id=${cierre.id}`,
+        accept: "application/zip",
+        nombrePorDefecto: archivo,
+        mensajeError: `No se pudo generar el ${nombre}`,
+      });
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setDescargando(null);
+    }
+  };
+
+  return (
+    <div className="conjunto-botones">
+      {documentos.map((documento) => (
+        <button
+          key={documento.nombre}
+          type="button"
+          className="btn btn-outline-dark schools-list-download"
+          onClick={() => descargar(documento)}
+          disabled={descargando !== null || cierre.cantidad_bloqueadas === 0}
+        >
+          <Download size={16} aria-hidden="true" />
+          {descargando === documento.nombre ? "Generando..." : `Descargar ${documento.nombre}`}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 // Bloqueados de un cierre, con su propia paginación.
 const TablaBloqueados = ({ habilitacionId }) => {
   const [page, setPage] = useState(1);
@@ -30,7 +78,7 @@ const TablaBloqueados = ({ habilitacionId }) => {
     habilitacionId,
     page,
     page_size: pageSize,
-  });
+  }, { refetchOnMountOrArgChange: true });
 
   const cambiarTamanio = (tamanio) => {
     setPageSize(tamanio);
@@ -95,14 +143,19 @@ const TablaBloqueados = ({ habilitacionId }) => {
 
 const ListarBloqueadosHistoricos = () => {
   const [idElegido, setIdElegido] = useState("");
-  const { data: cierres, isLoading, error } = useGetPeriodosHistoricosQuery();
+  // Pide datos nuevos cada vez que se entra: otro usuario pudo cerrar o reabrir un período.
+  const { data: cierres, isLoading, error } = useGetPeriodosHistoricosQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   // Hasta que el usuario elija otro, se muestra el cierre más reciente (el backend los ordena por fecha de cierre).
   const habilitacionId = idElegido || cierres?.data[0]?.id;
+  const cierreElegido = cierres?.data.find((cierre) => cierre.id === habilitacionId);
 
   return (
     <div>
       <header className="listado-header">
         <h1 className="listado-titulo">Historial de bloqueos</h1>
+        {!error && cierreElegido && <BotonesDescarga cierre={cierreElegido} />}
       </header>
 
       {isLoading ? (
