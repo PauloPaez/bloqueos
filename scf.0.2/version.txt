@@ -1,2 +1,0 @@
-23 de agosto 2026
-version 0.2
