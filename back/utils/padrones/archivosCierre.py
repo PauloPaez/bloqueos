@@ -143,5 +143,5 @@ def descartar_txt_sftp(periodo):
 # DESTINO ACTIVO DEL CIERRE Y LA REAPERTURA: SFTP.
 # Si SFTP falla en producción, volver al respaldo local reemplazando las dos asignaciones
 # por guardar_txt_local_prueba y descartar_txt_local_prueba (y el aviso de CierrePeriodo.jsx).
-guardar_txt_cierre = guardar_txt_sftp
-descartar_txt_cierre = descartar_txt_sftp
+guardar_txt_cierre = guardar_txt_local_prueba
+descartar_txt_cierre = descartar_txt_local_prueba
