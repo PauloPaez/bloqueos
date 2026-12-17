@@ -264,7 +264,7 @@ const EditarHabilitaciones = () => {
                       id="habilitaciones-anio"
                       type="number"
                       className="form-control"
-                      placeholder="2026"
+                      placeholder="YYYY"
                       min="2000"
                       max="2099"
                       step="1"
