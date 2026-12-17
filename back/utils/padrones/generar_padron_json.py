@@ -16,6 +16,7 @@ RAIZ_DATOS = Path(__file__).resolve().parents[3]
 BASE = RAIZ_DATOS / "datos" / "fuentes"
 DESTINO = RAIZ_DATOS / "datos" / "fuentes_formateadas"
 
+#verifica que en datos/fuentes de este repositorio haya archivos SUAC/TIAC no vacios del periodo
 def validar_archivos(periodo: str, base: Path) -> list[Path]:
     if not periodo or not periodo.isalnum():
         raise ValueError("El período debe contener solamente letras y números.")
@@ -49,6 +50,7 @@ def generar_padron_json(
     archivos = validar_archivos(periodo, base)
     registros = []
 
+    #luego de validar los archivos, los abre
     for archivo in archivos:
         with archivo.open("r", encoding="latin1") as entrada:
             cantidad = 0
@@ -58,7 +60,7 @@ def generar_padron_json(
                 except ValueError as e:
                     raise ValueError(f"{archivo.name}, línea {numero_linea}: {e}") from e
 
-                # Campos que no vienen del layout COBOL
+                #agrega campos que no vienen del layout COBOL
                 registro["tipo_archivo"] = archivo.stem
                 registro["periodo"] = periodo
                 registro["bloqueo"] = False

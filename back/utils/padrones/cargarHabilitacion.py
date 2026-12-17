@@ -32,9 +32,8 @@ def preparar_archivos(documento):
     archivos = descargar_archivos(host, usuario, clave, remoto, documento["periodo"])
     if not archivos:
         raise ValueError("No hay archivos SUAC/TIAC con datos para cargar.")
-    generar_padron_json(
-        documento["periodo"], login=documento.get("login"), empresa=documento.get("empresa"),
-    )
+    #luego de descargar, empieza a procesar los archivos descargados
+    generar_padron_json(documento["periodo"], login=documento.get("login"), empresa=documento.get("empresa"),)
 
 
 def limpiar_archivos_procesados(periodo):
@@ -63,9 +62,14 @@ async def crear_habilitacion_con_padron(documento):
         await verificar_cierre_anterior(base)
         etapa = "descargar los archivos y generar el JSON"
         try:
+            #luego de pasar todas las validaciones empieza a descargar los archivos para procesarlos y descargarlos
             await asyncio.to_thread(preparar_archivos, documento)
+
+            #cuando generó el json, ejecuta importar_padron
             etapa = "importar las acreditaciones"
             resultado = await importar_padron(documento["periodo"])
+
+            #luego de ejectuar importar_padron exitosamente(subir a la base de datos el json procesado), registra la habilitacion. Se hace al final porque si falla algo durante la validacion, descarga o importacion de archivos, no queda registrada la habilitacion
             etapa = "registrar la habilitación"
             try:
                 await add_habilitaciones(documento)
@@ -77,7 +81,7 @@ async def crear_habilitacion_con_padron(documento):
             print(f"ERROR al {etapa}: {error}")
             raise RuntimeError(f"No se pudo completar la carga al {etapa}. Reintente la operación.") from error
 
-        # Limpiamos solo después del guardado confirmado y todavía con la reserva tomada.
+        # Limpia SUAC Y TIAC en datos/fuentes y el {PERIODO}.json datos/fuentes_formateadas solo después del guardado confirmado y todavía con la reserva tomada.
         # Una limpieza fallida no convierte una carga completada en un error para el usuario.
         try:
             await asyncio.to_thread(limpiar_archivos_procesados, documento["periodo"])

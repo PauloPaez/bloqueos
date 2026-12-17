@@ -68,6 +68,7 @@ async def validar_periodo_nuevo(base, periodo):
 async def importar_padron(periodo: str, directorio: Path = DIRECTORIO_JSON) -> dict:
     """Valida el JSON y reemplaza los documentos; el coordinador controla la reserva y el cierre."""
     # La lectura del JSON no bloquea el procesamiento de otras solicitudes del backend.
+    #valida con leer_padron que el json no este vacio y que corresponda al periodo pedido
     registros = await asyncio.to_thread(leer_padron, periodo, directorio)
     periodo = periodo.upper()
     coleccion = get_collection("Escuelas")
