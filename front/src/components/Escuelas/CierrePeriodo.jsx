@@ -1,14 +1,8 @@
 import { useState } from 'react';
 import { Modal } from 'react-bootstrap';
 import { CalendarClock, CheckCircle2, Lock, TriangleAlert } from 'lucide-react';
+import { nombrePeriodo } from '../../common/periodos';
 import './CierrePeriodo.css';
-
-function nombrePeriodo(periodo) {
-  const partes = periodo?.match(/^([A-Z]+)(\d{2})$/);
-  if (!partes) return periodo;
-  const mes = partes[1].toLowerCase().replace('setiembre', 'septiembre');
-  return `${mes[0].toUpperCase()}${mes.slice(1)} 20${partes[2]}`;
-}
 
 function fechaLimite(fecha, hora) {
   // La API entrega una fecha sin hora: no convertirla a UTC ni desplazar el día.

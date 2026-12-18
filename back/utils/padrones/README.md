@@ -10,11 +10,15 @@ La operación es **sincrónica de principio a fin**: cuando el usuario presiona 
 
 | Archivo | Responsabilidad |
 |---|---|
-| `front/src/components/Habilitaciones/EditarHabilitaciones.jsx` | Formulario de alta/edición, armado del código `MESAA`, validaciones de UI y control de envío único. |
+| `front/src/common/periodos.js` | Lista centralizada de períodos válidos en frontend (`ENERO`..`DICIEMBRE`, `AGUI1S`, `AGUI2S`) y helpers `separarPeriodo` / `nombrePeriodo`. |
+| `front/src/components/Habilitaciones/EditarHabilitaciones.jsx` | Formulario de alta/edición, armado del código `PERIODOAA` (ej. `OCTUBRE26`, `AGUI2S26`), validaciones de UI y control de envío único. |
+| `front/src/components/Escuelas/CierrePeriodo.jsx` | Aviso y modal de cierre en Escuelas usando `nombrePeriodo`. |
 | `front/src/store/apiSlice.jsx` | Mutación `postHabilitaciones` (`POST /habilitaciones/`) e invalidación de caché `["Habilitaciones", "Escuelas"]`. |
 | `back/scripts/routers/habilitaciones.py` | Endpoint `POST /habilitaciones/`, mapeo de errores HTTP (400/500) y notificaciones por WebSocket. |
 | `back/scripts/schemas/schemaHabilitaciones.py` | Schema `HabilitacionesCreate`: normaliza `periodo`, valida `fecha_cierre`/`hora_cierre` y fuerza `cerrado = False`. |
 | `back/scripts/querys/habilitaciones.py` | Candado en memoria `reservar_padrones` (`asyncio.Lock`) e inserción en `Habilitaciones` (`add_habilitaciones`). |
+| `back/utils/padrones/periodos.py` | Fuente única de verdad de períodos válidos (`PERIODOS` y `ALIAS_PERIODOS`), parseo (`separar_periodo`), normalización, ordenamiento (`mes_orden`) y formato visible (`codigo_periodo`). |
+| `back/utils/formateoDatos.py` | Formatea `periodo` para tablas, Excel y DOCX usando `codigo_periodo` (`06-2026`, `AGUI1S-2027`, `AGUI2S-2026`). |
 | `back/utils/padrones/cargarHabilitacion.py` | Orquestador `crear_habilitacion_con_padron`, chequeo de cierre previo y limpieza posterior. |
 | `back/utils/padrones/descargarPadrones.py` | Lectura de `back/.env`, conexión SFTP de solo lectura y descarga atómica en `datos/fuentes`. |
 | `back/utils/padrones/prefijos.py` | Filtro `es_archivo_padron` (prefijos `SUAC` / `TIAC` y sufijo `.PERIODO`). |
@@ -36,8 +40,8 @@ POST /habilitaciones/  ──► Validación Pydantic (HabilitacionesCreate)
 reservar_padrones()    ──► Toma asyncio.Lock en memoria (impide cargas/cierres/reaperturas simultáneas)
   │
   ▼
-validar_periodo_nuevo()     ──► ¿Período > último período en Habilitaciones activas?
-verificar_cierre_anterior() ──► ¿Último período activo tiene cerrado = True?
+validar_periodo_nuevo()     ──► ¿Período no repetido y (año, mes_orden) >= último activo?
+verificar_cierre_anterior() ──► ¿Todos los períodos activos del último (año, mes_orden) tienen cerrado = True?
   │
   ▼ (hilo separado: asyncio.to_thread)
 descargar_archivos()   ──► SFTP get {SFTP_DIR_REMOTO}/{PERIODO}/B/SUAC*|TIAC*.{PERIODO} -> datos/fuentes/
@@ -57,8 +61,8 @@ WebSockets ("escuelas" y "habilitaciones") + HTTP 201
 ```
 
 ### 1. Envío desde el frontend
-* En `EditarHabilitaciones.jsx`, al crear una habilitación nueva (`!filaSeleccionada?.id`), el usuario elige **Mes** (`ENERO`..`DICIEMBRE`, usando `SETIEMBRE`) y **Año** (`2000`–`2099`).
-* Al presionar **Grabar**, `onSubmit` concatena mes + últimos 2 dígitos del año para generar `periodo` en formato `MESAA` (por ejemplo, `OCTUBRE26`).
+* En `EditarHabilitaciones.jsx`, al crear una habilitación nueva (`!filaSeleccionada?.id`), el usuario elige el **Mes / Aguinaldo** desde `PERIODOS` (`ENERO`..`DICIEMBRE`, usando `SETIEMBRE`, más `AGUI1S` y `AGUI2S`) y el **Año** (`2000`–`2099`).
+* Al presionar **Grabar**, `onSubmit` concatena clave + últimos 2 dígitos del año para generar `periodo` en formato `PERIODOAA` (por ejemplo, `OCTUBRE26`, `AGUI1S27`, `AGUI2S26`).
 * Valida en el cliente los campos obligatorios (`rol`, `fecha_pago`, `fecha_cierre`, `hora_cierre`) y que `fecha_cierre` no sea anterior al día actual en Argentina (`America/Argentina/Buenos_Aires`).
 * Agrega `empresa`, `login` del usuario logueado y `activo: true`, deshabilita el formulario con `cargaEnCurso` / `cargando` para evitar dobles envíos y dispara `POST /habilitaciones/`.
 * Actualizar una habilitación existente (`PATCH`/`PUT`) **no** ejecuta este proceso.
@@ -67,16 +71,18 @@ WebSockets ("escuelas" y "habilitaciones") + HTTP 201
 Antes de descargar nada, el período debe superar **cuatro controles**:
 
 1. **Formato y fechas (`HabilitacionesCreate`):**
-   * `normalizar_periodo` llama a `ordenar_periodo`, que exige patrón `[A-Z]+[0-9]{2}` con un mes válido y convierte `SEPTIEMBRE` en `SETIEMBRE`.
+   * `normalizar_periodo` (en `utils/padrones/periodos.py`) llama a `separar_periodo`, que toma los últimos 2 dígitos como año (`valor[-2:]`), normaliza alias (`SEPTIEMBRE` → `SETIEMBRE`) y valida que la clave (`valor[:-2]`) exista en `PERIODOS`. Al no usar un regex de solo letras (`[A-Z]+`), soporta claves alfanuméricas como `AGUI1S` y `AGUI2S`.
    * Valida `fecha_cierre >= hoy` (hora de Argentina), `hora_cierre` con formato `HH:MM` y fuerza `cerrado = False`.
 2. **Exclusividad (`reservar_padrones`):**
    * Toma `candado_padrones` (`asyncio.Lock` en memoria). Si ya hay una carga, cierre o reapertura en curso, rechaza con `ValueError` (HTTP `400`).
    * **Requisito operativo:** el backend debe correr con **un solo proceso/worker**; con múltiples workers cada uno tendría su propio candado.
 3. **Orden cronológico contra habilitaciones activas (`validar_periodo_nuevo`):**
-   * Consulta `Habilitaciones.distinct("periodo", {"activo": True})`, ordena por `(año, mes)` con `ordenar_periodo` y verifica que el período nuevo sea **estrictamente posterior** al último registrado.
+   * Consulta `Habilitaciones.distinct("periodo", {"activo": True})` y rechaza si el período normalizado **ya está registrado**.
+   * Convierte cada período a `(anio, mes_orden)` con `ordenar_periodo` y rechaza si es **anterior** (`<`) al último registrado.
+   * Como `AGUI1S` comparte `mes_orden = 6` con `JUNIO` y `AGUI2S` comparte `mes_orden = 12` con `DICIEMBRE`, permite cargar el aguinaldo y el sueldo del mismo mes **en cualquier orden** (`AGUI2S26 → DICIEMBRE26` o `DICIEMBRE26 → AGUI2S26`), manteniendo bloqueados duplicados y meses pasados.
    * No mira `Escuelas` para decidir si un período ya existe: una carga parcial en `Escuelas` por un fallo previo no cuenta como período completado y debe poder reintentarse.
 4. **Cierre manual del período anterior (`verificar_cierre_anterior`):**
-   * Busca el período más reciente en `Habilitaciones` con `activo: True` y exige `cerrado: True`. Si el período anterior sigue abierto, rechaza la carga aunque su `fecha_cierre` ya haya pasado.
+   * Busca el mayor `(anio, mes_orden)` en `Habilitaciones` con `activo: True` y exige que **todos** los períodos activos de ese último mes tengan `cerrado: True`. Si alguno sigue abierto, rechaza la carga aunque su `fecha_cierre` ya haya pasado.
 
 ### 3. Cuándo y cómo descarga los archivos
 Con todas las validaciones aprobadas, `crear_habilitacion_con_padron` ejecuta `preparar_archivos` en un hilo aparte (`asyncio.to_thread`):
@@ -110,6 +116,24 @@ Luego ejecuta `importar_padron`:
 * **Por qué `Habilitaciones` se inserta al final:** recién después de confirmar la carga en `Escuelas`, llama a `add_habilitaciones(documento)`. Si la descarga, el parseo o la importación fallan, la habilitación **no queda registrada** y el usuario puede reintentar el mismo período.
 * **Limpieza local (`limpiar_archivos_procesados`):** todavía con el candado tomado, borra solo los `SUAC/TIAC` de ese período en `datos/fuentes` y `datos/fuentes_formateadas/{PERIODO}.json`. Si falla borrar algún archivo, lo registra en consola sin fallar la respuesta. Nunca borra archivos del SFTP.
 * **Respuesta:** notifica por WebSocket a `escuelas` y `habilitaciones` y responde HTTP `201` con `id`, `periodo` y `cantidad`.
+
+---
+
+## Períodos especiales (`AGUI1S`, `AGUI2S`) y cómo extenderlos
+
+Toda la definición de períodos está centralizada en [`periodos.py`](periodos.py) (backend) y su espejo [`front/src/common/periodos.js`](../../../front/src/common/periodos.js) (frontend):
+
+* **Qué define cada entrada en `PERIODOS`:**
+  * `mes_orden`: mes calendario de referencia (`1` a `12`). `AGUI1S` usa `6` (junio) y `AGUI2S` usa `12` (diciembre), lo que permite cargar aguinaldo y sueldo del mismo mes en cualquier orden sin desactivar las validaciones de meses pasados ni de cierre previo.
+  * `codigo`: prefijo que usa `formatear_periodo` en tablas, Excel y DOCX (`JUNIO26` → `06-2026`, `AGUI1S27` → `AGUI1S-2027`, `AGUI2S26` → `AGUI2S-2026`).
+  * `etiqueta`: texto legible mostrado en la UI (selector de Habilitaciones y cabecera/modal de cierre en Escuelas).
+* **Cómo impacta en SFTP y archivos:**
+  * Al elegir `AGUI1S` + `2027`, el sistema trabaja con `periodo = "AGUI1S27"`: descarga de `{SFTP_DIR_REMOTO}/AGUI1S27/B/` los archivos `SUAC*`/`TIAC*` que terminen en `.AGUI1S27` (regla en `prefijos.py`) y al cerrar genera `BLOQUEO-{tipo}.AGUI1S27.txt` en `/datos/AGUI1S27/Bloqueos/ESCU/`.
+  * Si en el futuro un período especial usa otra extensión en SFTP (ej. `.0627`), solo hay que ajustar `es_archivo_padron` en `prefijos.py`.
+* **Cómo agregar o renombrar un período especial:**
+  1. Agregar o editar la entrada en `PERIODOS` dentro de `back/utils/padrones/periodos.py`.
+  2. Agregar o editar la misma clave y etiqueta en `front/src/common/periodos.js`.
+  3. Ejecutar `back/.venv/Scripts/python -m unittest tests/test_periodos.py -v` (incluye un test que verifica que las claves del backend y del frontend estén sincronizadas).
 
 ---
 
@@ -149,7 +173,7 @@ Luego ejecuta `importar_padron`:
 **Escenario:** `SETIEMBRE26` sigue abierto (`cerrado: false`) y el usuario intenta cargar `OCTUBRE26` (o intenta volver a cargar `SETIEMBRE26` cuando ya está registrado).
 
 1. **Qué ocurre:**
-   * Si intenta recargar `SETIEMBRE26`: `validar_periodo_nuevo` detecta `(26, 9) <= (26, 9)` y lanza `ValueError("El período SETIEMBRE26 debe ser posterior al último período: SETIEMBRE26.")`.
+   * Si intenta recargar `SETIEMBRE26`: `validar_periodo_nuevo` detecta que `SETIEMBRE26` ya existe en habilitaciones activas y lanza `ValueError("El período SETIEMBRE26 ya se encuentra registrado.")`.
    * Si intenta cargar `OCTUBRE26` con `SETIEMBRE26` abierto: `verificar_cierre_anterior` detecta `cerrado != True` y lanza `ValueError("Debe cerrar manualmente el período SETIEMBRE26 antes de cargar otro.")`.
 2. **Resultado:**
    * El router captura `ValueError` y responde **HTTP `400`** con el detalle del error, mostrado en pantalla dentro de la alerta roja (`errorCarga`).

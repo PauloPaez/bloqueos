@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from utils.clasificacionBancos import determinar_abreviacion_tipo_banco
+from utils.padrones.periodos import codigo_periodo
 
 
 def formatear_importe(valor: str | int | float | Decimal | None) -> str:
@@ -22,25 +23,8 @@ def formatear_cuil(cuil: str) -> str:
     return f"{cuil[:2]}-{cuil[2:10]}-{cuil[10]}"
 
 
-_MESES = {
-    "ENERO": "01",
-    "FEBRERO": "02",
-    "MARZO": "03",
-    "ABRIL": "04",
-    "MAYO": "05",
-    "JUNIO": "06",
-    "JULIO": "07",
-    "AGOSTO": "08",
-    "SEPTIEMBRE": "09",
-    "SETIEMBRE": "09",
-    "OCTUBRE": "10",
-    "NOVIEMBRE": "11",
-    "DICIEMBRE": "12",
-}
-
-
 def formatear_periodo(periodo: Any) -> str:
-    """Convierte periodos como JUNIO26 en 06-2026."""
+    """Convierte periodos como JUNIO26 en 06-2026 o AGUI1S27 en AGUI1S-2027."""
     valor = _texto(periodo).strip().upper()
     if not valor:
         return ""
@@ -50,12 +34,9 @@ def formatear_periodo(periodo: Any) -> str:
         mes, anio = periodo_numerico.groups()
         return f"{mes.zfill(2)}-{anio}"
 
-    periodo_nombre = re.fullmatch(r"([A-ZÁÉÍÓÚ]+)(\d{2})", valor)
-    if periodo_nombre:
-        nombre_mes, anio = periodo_nombre.groups()
-        mes = _MESES.get(nombre_mes)
-        if mes:
-            return f"{mes}-20{anio}"
+    formateado = codigo_periodo(valor)
+    if formateado:
+        return formateado
 
     return valor
 

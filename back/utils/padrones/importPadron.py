@@ -1,30 +1,12 @@
 import asyncio
 import json
-import re
 from pathlib import Path
 
 from scripts.conf.engine import get_collection
+from utils.padrones.periodos import normalizar_periodo, ordenar_periodo
 
 DIRECTORIO_JSON = Path(__file__).resolve().parents[3] / "datos" / "fuentes_formateadas"
 TAMANO_LOTE = 10000
-
-
-def ordenar_periodo(periodo: str) -> tuple[int, int]:
-    """Convierte MESAA en año y mes para comparar períodos cronológicamente."""
-    if not isinstance(periodo, str):
-        raise ValueError(f"Período inválido: {periodo}. Se espera texto con formato MESAA.")
-    meses = [
-        "ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
-        "JULIO", "AGOSTO", "SETIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE",
-    ]
-    coincidencia = re.fullmatch(r"([A-Z]+)([0-9]{2})", periodo.upper())
-    if not coincidencia:
-        raise ValueError(f"Período inválido: {periodo}. Se espera un mes y dos dígitos de año.")
-    mes, anio = coincidencia.groups()
-    mes = "SETIEMBRE" if mes == "SEPTIEMBRE" else mes
-    if mes not in meses:
-        raise ValueError(f"Mes desconocido en el período: {periodo}.")
-    return int(anio), meses.index(mes) + 1
 
 
 def leer_padron(periodo: str, directorio: Path = DIRECTORIO_JSON) -> list[dict]:
@@ -54,15 +36,19 @@ async def cargar_acreditaciones(coleccion, registros):
 
 
 async def validar_periodo_nuevo(base, periodo):
-    """Rechaza períodos iguales o anteriores al último registrado en habilitaciones activas."""
+    """Rechaza períodos repetidos o anteriores al último mes registrado en habilitaciones activas."""
+    periodo_normalizado = normalizar_periodo(periodo)
     periodos = await base["Habilitaciones"].distinct("periodo", {"activo": True})
     # Una carga parcial en Escuelas no es una habilitación completada y debe poder reintentarse.
     # Los documentos sin período no definen un mes contra el cual comparar la carga.
     periodos = [valor for valor in periodos if valor is not None and valor != ""]
     if periodos:
+        normalizados = {normalizar_periodo(valor) for valor in periodos}
+        if periodo_normalizado in normalizados:
+            raise ValueError(f"El período {periodo_normalizado} ya se encuentra registrado.")
         ultimo = max(periodos, key=ordenar_periodo)
-        if ordenar_periodo(periodo) <= ordenar_periodo(ultimo):
-            raise ValueError(f"El período {periodo} debe ser posterior al último período: {ultimo}.")
+        if ordenar_periodo(periodo_normalizado) < ordenar_periodo(ultimo):
+            raise ValueError(f"El período {periodo_normalizado} debe ser posterior al último período: {ultimo}.")
 
 
 async def importar_padron(periodo: str, directorio: Path = DIRECTORIO_JSON) -> dict:

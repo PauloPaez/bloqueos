@@ -6,11 +6,7 @@ import { resetModulo } from '../../store/appSlice';
 import { formularioCampos } from './FormularioEditar';
 import { separadoresFormulario } from './formularioSeparadores';
 import { obtenerCamposAValidar } from './camposValidacion';
-
-const mesesPeriodo = [
-  'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
-  'JULIO', 'AGOSTO', 'SETIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE',
-];
+import { PERIODOS, esClavePeriodoValida, separarPeriodo } from '../../common/periodos';
 
 const hoyEnArgentina = () => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/Argentina/Buenos_Aires',
@@ -57,10 +53,9 @@ const EditarHabilitaciones = () => {
     if (filaSeleccionada?.id) {
       camposVisibles.forEach((field) => {
         if (field.name === 'periodo') {
-          const periodo = filaSeleccionada.periodo?.toUpperCase().replace('SEPTIEMBRE', 'SETIEMBRE');
-          const partes = periodo?.match(/^([A-Z]+)(\d{2})$/);
-          setValue('mesPeriodo', partes && mesesPeriodo.includes(partes[1]) ? partes[1] : '');
-          setValue('anioPeriodo', partes ? `20${partes[2]}` : '');
+          const partes = separarPeriodo(filaSeleccionada.periodo);
+          setValue('mesPeriodo', partes ? partes.clave : '');
+          setValue('anioPeriodo', partes ? partes.anio : '');
         } else if (field.type === 'date' && filaSeleccionada[field.name]) {
           setValue(
             `habilitaciones.0.${field.name}`,
@@ -93,9 +88,9 @@ const EditarHabilitaciones = () => {
     try {
       const { mesPeriodo, anioPeriodo } = data;
       // El período solo se define al crear; después no se puede cambiar.
-      // MESAA representa los años 2000 a 2099 usando sus últimos dos dígitos.
-      if (!filaSeleccionada?.id && (!mesesPeriodo.includes(mesPeriodo) || !/^20\d{2}$/.test(String(anioPeriodo)))) {
-        alert('Seleccione el mes e ingrese un año entre 2000 y 2099.');
+      // PERIODOAA representa los años 2000 a 2099 usando sus últimos dos dígitos.
+      if (!filaSeleccionada?.id && (!esClavePeriodoValida(mesPeriodo) || !/^20\d{2}$/.test(String(anioPeriodo)))) {
+        alert('Seleccione el período e ingrese un año entre 2000 y 2099.');
         return;
       }
       const habilitaciones = data.habilitaciones?.[0] && {
@@ -243,17 +238,17 @@ const EditarHabilitaciones = () => {
               {field.name === 'periodo' ? (
                 <div className="row g-2">
                   <div className="col-7">
-                    <label className="form-label" htmlFor="habilitaciones-mes">Mes</label>
+                    <label className="form-label" htmlFor="habilitaciones-mes">Mes / Aguinaldo</label>
                     <select
                       id="habilitaciones-mes"
                       className="form-select"
                       disabled={Boolean(filaSeleccionada?.id)}
                       {...register('mesPeriodo')}
                     >
-                      <option value="">Seleccione mes</option>
-                      {mesesPeriodo.map((mes) => (
-                        <option key={mes} value={mes}>
-                          {mes.charAt(0) + mes.slice(1).toLowerCase()}
+                      <option value="">Seleccione período</option>
+                      {PERIODOS.map(({ clave, etiqueta }) => (
+                        <option key={clave} value={clave}>
+                          {etiqueta}
                         </option>
                       ))}
                     </select>

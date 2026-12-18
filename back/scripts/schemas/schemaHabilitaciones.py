@@ -4,12 +4,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-from utils.padrones.importPadron import ordenar_periodo
-
-
-def normalizar_periodo(periodo: str) -> str:
-    ordenar_periodo(periodo) #esta funcion verifica si el periodo ingresado corresponde a lo que espera el sistema
-    return periodo.upper().replace("SEPTIEMBRE", "SETIEMBRE") #si el user envia Septiembre lo convierte a lo que espera el sistema
+from utils.padrones.periodos import normalizar_periodo
 
 
 class HabilitacionesBase(BaseModel):
