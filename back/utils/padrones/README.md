@@ -21,7 +21,7 @@ La operación es **sincrónica de principio a fin**: cuando el usuario presiona 
 | `back/utils/formateoDatos.py` | Formatea `periodo` para tablas, Excel y DOCX usando `codigo_periodo` (`06-2026`, `AGUI1S-2027`, `AGUI2S-2026`). |
 | `back/utils/padrones/cargarHabilitacion.py` | Orquestador `crear_habilitacion_con_padron`, chequeo de cierre previo y limpieza posterior. |
 | `back/utils/padrones/descargarPadrones.py` | Lectura de `back/.env`, conexión SFTP de solo lectura y descarga atómica en `datos/fuentes`. |
-| `back/utils/padrones/prefijos.py` | Filtro `es_archivo_padron` (prefijos `SUAC` / `TIAC` y sufijo `.PERIODO`). |
+| `back/utils/padrones/prefijos.py` | Filtro `es_archivo_padron` (prefijos `SUAC` / `TIAC` y sufijo de archivo resuelto por `sufijo_archivo_padron`, ej. `.OCTUBRE26`, `.1327`, `.1426`). |
 | `back/utils/padrones/generar_padron_json.py` | Validación de archivos locales, parseo COBOL y escritura atómica de `datos/fuentes_formateadas/PERIODO.json`. |
 | `back/utils/padrones/parsear.py` | Parser posicional de registros de ancho fijo de 128 caracteres (`LAYOUT`). |
 | `back/utils/padrones/importPadron.py` | Validación cronológica y del JSON, reemplazo de `Escuelas` por lotes de 10.000 documentos. |
@@ -127,9 +127,12 @@ Toda la definición de períodos está centralizada en [`periodos.py`](periodos.
   * `mes_orden`: mes calendario de referencia (`1` a `12`). `AGUI1S` usa `6` (junio) y `AGUI2S` usa `12` (diciembre), lo que permite cargar aguinaldo y sueldo del mismo mes en cualquier orden sin desactivar las validaciones de meses pasados ni de cierre previo.
   * `codigo`: prefijo que usa `formatear_periodo` en tablas, Excel y DOCX (`JUNIO26` → `06-2026`, `AGUI1S27` → `AGUI1S-2027`, `AGUI2S26` → `AGUI2S-2026`).
   * `etiqueta`: texto legible mostrado en la UI (selector de Habilitaciones y cabecera/modal de cierre en Escuelas).
+  * `sufijo_archivo` *(opcional)*: prefijo numérico/textual del sufijo de los archivos fuente y TXT de cierre cuando difiere del nombre del directorio. Para meses normales se omite (usa la propia clave, ej. `.OCTUBRE26`); para aguinaldos se usa `"13"` en `AGUI1S` (`.13AA`) y `"14"` en `AGUI2S` (`.14AA`).
 * **Cómo impacta en SFTP y archivos:**
-  * Al elegir `AGUI1S` + `2027`, el sistema trabaja con `periodo = "AGUI1S27"`: descarga de `{SFTP_DIR_REMOTO}/AGUI1S27/B/` los archivos `SUAC*`/`TIAC*` que terminen en `.AGUI1S27` (regla en `prefijos.py`) y al cerrar genera `BLOQUEO-{tipo}.AGUI1S27.txt` en `/datos/AGUI1S27/Bloqueos/ESCU/`.
-  * Si en el futuro un período especial usa otra extensión en SFTP (ej. `.0627`), solo hay que ajustar `es_archivo_padron` en `prefijos.py`.
+  * Al elegir `AGUI1S` + `2027`, el sistema trabaja con `periodo = "AGUI1S27"` (directorio) y `sufijo_archivo_padron("AGUI1S27") = "1327"`:
+    * Descarga de `{SFTP_DIR_REMOTO}/AGUI1S27/B/` los archivos `SUAC*`/`TIAC*` terminados en **`.1327`** (ej. `TIAC1.1327`).
+    * Al cerrar, genera **`BLOQUEO-{tipo}.1327.txt`** en `/datos/AGUI1S27/Bloqueos/ESCU/` (y para `AGUI2S26`, **`.1426`** y **`BLOQUEO-{tipo}.1426.txt`**).
+  * Para meses normales (ej. `OCTUBRE26`), carpeta y sufijo siguen coincidiendo (`/datos/OCTUBRE26/B/TIAC1.OCTUBRE26` y `BLOQUEO-TIAC1.OCTUBRE26.txt`).
 * **Cómo agregar o renombrar un período especial:**
   1. Agregar o editar la entrada en `PERIODOS` dentro de `back/utils/padrones/periodos.py`.
   2. Agregar o editar la misma clave y etiqueta en `front/src/common/periodos.js`.

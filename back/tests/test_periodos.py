@@ -11,6 +11,8 @@ from scripts.schemas.schemaHabilitaciones import (
     HabilitacionesCreate,
 )
 from utils.formateoDatos import formatear_concepto, formatear_periodo
+from utils.generacionTXT import generar_txt_por_archivo
+from utils.padrones.archivosCierre import borrar_txt_remotos
 from utils.padrones.cargarHabilitacion import verificar_cierre_anterior
 from utils.padrones.importPadron import validar_periodo_nuevo
 from utils.padrones.periodos import (
@@ -19,7 +21,9 @@ from utils.padrones.periodos import (
     normalizar_periodo,
     ordenar_periodo,
     separar_periodo,
+    sufijo_archivo_padron,
 )
+from utils.padrones.prefijos import es_archivo_padron
 
 
 class _CursorFalso:
@@ -102,6 +106,53 @@ class PeriodosTests(unittest.TestCase):
         contenido = ruta_front.read_text(encoding="utf-8")
         claves_front = re.findall(r"clave:\s*'([^']+)'", contenido)
         self.assertEqual(claves_front, list(PERIODOS.keys()))
+
+    def test_sufijo_archivo_padron_y_filtro_estricto(self):
+        self.assertEqual(sufijo_archivo_padron("OCTUBRE26"), "OCTUBRE26")
+        self.assertEqual(sufijo_archivo_padron("septiembre26"), "SETIEMBRE26")
+        self.assertEqual(sufijo_archivo_padron("AGUI1S27"), "1327")
+        self.assertEqual(sufijo_archivo_padron("AGUI2S26"), "1426")
+
+        self.assertTrue(es_archivo_padron("TIAC1.OCTUBRE26", "OCTUBRE26"))
+        self.assertTrue(es_archivo_padron("TIAC1.1327", "AGUI1S27"))
+        self.assertTrue(es_archivo_padron("SUAC1OTROS.1426", "AGUI2S26"))
+        self.assertFalse(es_archivo_padron("TIAC1.AGUI1S27", "AGUI1S27"))
+        self.assertFalse(es_archivo_padron("TIAC1.1426", "AGUI1S27"))
+        self.assertFalse(es_archivo_padron("OTRO.1327", "AGUI1S27"))
+
+    def test_txt_cierre_y_borrado_usan_sufijo_del_archivo(self):
+        bloqueado_agui1 = {
+            "tipo_archivo": "TIAC1",
+            "periodo": "AGUI1S27",
+            "padron": "123456",
+            "padron_dv": "7",
+        }
+        bloqueado_oct = {
+            "tipo_archivo": "SUAC1",
+            "periodo": "OCTUBRE26",
+            "padron": "654321",
+            "padron_dv": "0",
+        }
+        self.assertEqual(
+            list(generar_txt_por_archivo([bloqueado_agui1], "AGUI1S27").keys()),
+            ["BLOQUEO-TIAC1.1327.txt"],
+        )
+        self.assertEqual(
+            list(generar_txt_por_archivo([bloqueado_oct], "OCTUBRE26").keys()),
+            ["BLOQUEO-SUAC1.OCTUBRE26.txt"],
+        )
+
+        borrados = []
+
+        class _SftpFalso:
+            def listdir(self, _destino):
+                return ["BLOQUEO-TIAC1.1327.txt", "BLOQUEO-TIAC1.AGUI1S27.txt", "OTRO.txt"]
+
+            def remove(self, ruta):
+                borrados.append(ruta)
+
+        borrar_txt_remotos(_SftpFalso(), "/datos/AGUI1S27/Bloqueos/ESCU", "AGUI1S27")
+        self.assertEqual(borrados, ["/datos/AGUI1S27/Bloqueos/ESCU/BLOQUEO-TIAC1.1327.txt"])
 
 
 class ValidacionOrdenPeriodosTests(unittest.IsolatedAsyncioTestCase):

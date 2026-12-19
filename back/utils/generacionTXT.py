@@ -1,4 +1,5 @@
 from utils.formateoDatos import preparar_fila_baja
+from utils.padrones.periodos import sufijo_archivo_padron
 from utils.padrones.prefijos import PREFIJOS
 
 #Los campos se obtienen de preparar_fila_baja
@@ -33,7 +34,8 @@ def generar_txt_por_archivo(bloqueados, periodo):
         if registro.get("periodo") != periodo:
             raise ValueError("Hay bloqueados que no corresponden al período de cierre.")
         grupos.setdefault(tipo, []).append(registro)
+    sufijo = sufijo_archivo_padron(periodo)
     return {
-        f"BLOQUEO-{tipo}.{periodo}.txt": generar_contenido_txt(registros)
+        f"BLOQUEO-{tipo}.{sufijo}.txt": generar_contenido_txt(registros)
         for tipo, registros in sorted(grupos.items())
     }

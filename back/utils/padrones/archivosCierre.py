@@ -4,6 +4,7 @@ from pathlib import Path
 
 import paramiko
 from utils.padrones.descargarPadrones import validar_periodo, variables_ambiente
+from utils.padrones.periodos import sufijo_archivo_padron
 
 
 class RecuperacionPendiente(RuntimeError):
@@ -25,6 +26,7 @@ def borrar_creados(creados, borrar):
 # No consulta el .env ni abre una conexión SFTP. Se usa solo si SFTP falla en producción;
 # eliminarlo cuando se confirme que SFTP funciona allí.
 RAIZ_PRUEBA = Path(__file__).resolve().parents[3] / "datos"
+PERMISOS_SALIDA = 0o777
 
 
 @contextmanager
@@ -34,6 +36,8 @@ def guardar_txt_local_prueba(periodo, archivos):
     try:
         if archivos:
             destino.mkdir(parents=True, exist_ok=True)
+            destino.parent.chmod(PERMISOS_SALIDA)
+            destino.chmod(PERMISOS_SALIDA)
             # Con el período abierto, cualquier TXT previo es inválido: se reemplaza por los nuevos.
             descartar_txt_local_prueba(periodo)
             for nombre, contenido in archivos.items():
@@ -42,6 +46,7 @@ def guardar_txt_local_prueba(periodo, archivos):
                 with ruta.open("xb") as salida:
                     creados.append(ruta)
                     salida.write(contenido)
+                ruta.chmod(PERMISOS_SALIDA)
         yield [str(ruta) for ruta in creados]
     except BaseException:
         borrar_creados(creados, lambda ruta: ruta.unlink(missing_ok=True))
@@ -51,8 +56,9 @@ def guardar_txt_local_prueba(periodo, archivos):
 def descartar_txt_local_prueba(periodo):
     """Borra los TXT del cierre; si ya no están, no hace nada."""
     periodo = validar_periodo(periodo)
+    sufijo = sufijo_archivo_padron(periodo)
     carpeta = RAIZ_PRUEBA / periodo / "Bloqueos" / "ESCU"
-    for archivo in carpeta.glob(f"BLOQUEO-*.{periodo}.txt"):
+    for archivo in carpeta.glob(f"BLOQUEO-*.{sufijo}.txt"):
         archivo.unlink(missing_ok=True)
 # FIN DESTINO LOCAL DE RESPALDO.
 
@@ -89,6 +95,7 @@ def guardar_txt_sftp(periodo, archivos):
             else:
                 if not stat.S_ISDIR(info.st_mode):
                     raise ValueError(f"No es un directorio: {carpeta}")
+            sftp.chmod(carpeta, PERMISOS_SALIDA)
         # Con el período abierto, cualquier TXT previo es inválido: se reemplaza por los nuevos.
         borrar_txt_remotos(sftp, destino, periodo)
         try:
@@ -97,6 +104,7 @@ def guardar_txt_sftp(periodo, archivos):
                 with sftp.open(ruta, "wx") as salida:
                     creados.append(ruta)
                     salida.write(contenido)
+                sftp.chmod(ruta, PERMISOS_SALIDA)
                 if sftp.stat(ruta).st_size != len(contenido):
                     raise RuntimeError(f"Tamaño remoto inesperado: {nombre}")
             yield creados
@@ -114,9 +122,10 @@ def guardar_txt_sftp(periodo, archivos):
 
 
 def borrar_txt_remotos(sftp, destino, periodo):
-    """Borra solo los BLOQUEO-*.PERIODO.txt de la carpeta del cierre; no toca otros archivos."""
+    """Borra solo los BLOQUEO-*.SUFIJO.txt de la carpeta del cierre; no toca otros archivos."""
+    sufijo = sufijo_archivo_padron(periodo)
     for nombre in sftp.listdir(destino):
-        if nombre.startswith("BLOQUEO-") and nombre.endswith(f".{periodo}.txt"):
+        if nombre.startswith("BLOQUEO-") and nombre.endswith(f".{sufijo}.txt"):
             sftp.remove(f"{destino}/{nombre}")
 
 
@@ -140,8 +149,9 @@ def descartar_txt_sftp(periodo):
         ssh.close()
 
 
-# DESTINO ACTIVO DEL CIERRE Y LA REAPERTURA: SFTP.
+# DESTINO ACTIVO DEL CIERRE Y LA REAPERTURA: PRUEBA.
+#Para usar SFTP solo asignar a las variables de abajo la llamada a: guardar_txt_sftp y descartar_txt_sftp 
 # Si SFTP falla en producción, volver al respaldo local reemplazando las dos asignaciones
 # por guardar_txt_local_prueba y descartar_txt_local_prueba (y el aviso de CierrePeriodo.jsx).
-guardar_txt_cierre = guardar_txt_local_prueba
-descartar_txt_cierre = descartar_txt_local_prueba
+guardar_txt_cierre = guardar_txt_sftp
+descartar_txt_cierre = descartar_txt_sftp

@@ -12,14 +12,14 @@ PERIODOS = {
     "ABRIL":     {"mes_orden": 4,  "codigo": "04",     "etiqueta": "Abril"},
     "MAYO":      {"mes_orden": 5,  "codigo": "05",     "etiqueta": "Mayo"},
     "JUNIO":     {"mes_orden": 6,  "codigo": "06",     "etiqueta": "Junio"},
-    "AGUI1S":    {"mes_orden": 6,  "codigo": "AGUI1S", "etiqueta": "1° Aguinaldo (AGUI1S)"},
+    "AGUI1S":    {"mes_orden": 6,  "codigo": "AGUI1S", "etiqueta": "1° Aguinaldo (AGUI1S)", "sufijo_archivo": "13"},
     "JULIO":     {"mes_orden": 7,  "codigo": "07",     "etiqueta": "Julio"},
     "AGOSTO":    {"mes_orden": 8,  "codigo": "08",     "etiqueta": "Agosto"},
     "SETIEMBRE": {"mes_orden": 9,  "codigo": "09",     "etiqueta": "Septiembre"},
     "OCTUBRE":   {"mes_orden": 10, "codigo": "10",     "etiqueta": "Octubre"},
     "NOVIEMBRE": {"mes_orden": 11, "codigo": "11",     "etiqueta": "Noviembre"},
     "DICIEMBRE": {"mes_orden": 12, "codigo": "12",     "etiqueta": "Diciembre"},
-    "AGUI2S":    {"mes_orden": 12, "codigo": "AGUI2S", "etiqueta": "2° Aguinaldo (AGUI2S)"},
+    "AGUI2S":    {"mes_orden": 12, "codigo": "AGUI2S", "etiqueta": "2° Aguinaldo (AGUI2S)", "sufijo_archivo": "14"},
 }
 
 ALIAS_PERIODOS = {
@@ -60,3 +60,12 @@ def codigo_periodo(periodo: str) -> str | None:
     except ValueError:
         return None
     return f"{PERIODOS[clave]['codigo']}-20{anio:02d}"
+
+
+def sufijo_archivo_padron(periodo: str) -> str:
+    """Devuelve el sufijo esperado en los archivos fuente y en los TXT de cierre.
+    Ejemplos: 'OCTUBRE26' -> 'OCTUBRE26', 'AGUI1S27' -> '1327', 'AGUI2S26' -> '1426'.
+    """
+    clave, anio = separar_periodo(periodo)
+    prefijo_sufijo = PERIODOS[clave].get("sufijo_archivo", clave)
+    return f"{prefijo_sufijo}{anio:02d}"
