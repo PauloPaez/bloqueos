@@ -83,7 +83,7 @@ const EditarEscuelas = () => {
     pollingInterval: 60000,
   });
   // Sin dato todavía (primera consulta) o con error, la edición queda bloqueada.
-  const puedeEditar = !errorEstadoCierre && estadoCierre?.puede_editar === true;
+  const puedeEditar = !errorEstadoCierre && estadoCierre?.puede_cerrar === true;
   const mensajeCierre = errorEstadoCierre
     ? 'No se pudo verificar el período. La edición está deshabilitada.'
     : estadoCierre?.mensaje;
@@ -216,7 +216,7 @@ const EditarEscuelas = () => {
         if (!puedeEditar) return;
         // Revalidar también con el formulario abierto antes de enviar cualquier cambio.
         const estadoActual = await refetchEstadoCierre().unwrap();
-        if (!estadoActual.puede_editar) {
+        if (!estadoActual.puede_cerrar) {
           toast.error(estadoActual.mensaje);
           setDatosBloqueoPendientes(null);
           return;
