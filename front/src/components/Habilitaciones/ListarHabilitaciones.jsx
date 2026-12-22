@@ -1,26 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ChevronRight, SearchX } from 'lucide-react';
 import { usePostHabilitacionesByFieldMutation } from '../../store/apiSlice';
 import { resetModulo, setModuloState } from '../../store/appSlice';
 import useFiltroListado from '../../hooks/useFiltroListado';
 import FiltroHabilitaciones from './FiltroHabilitaciones';
-import { convertirMesANumero } from '../../common/meses';
 import { WS_BASE_URL } from '../../config/api';
 import { formularioCampos } from './FormularioListar';
 import { formatearFecha } from './fechas';
 import EstadoPeriodo from './EstadoPeriodo';
 import '../../common/tables.css';
 import './Habilitaciones.css';
-
-const transformarFiltro = (filtro) => {
-  const resultado = { ...filtro };
-  if (resultado.mes && typeof resultado.mes === 'string') {
-    const numeroMes = convertirMesANumero(resultado.mes);
-    if (numeroMes) resultado.mes = numeroMes;
-  }
-  return resultado;
-};
 
 // editable: true en ActualizarHabilitaciones (donde existe el panel izquierdo).
 const ListarHabilitaciones = ({
@@ -61,7 +51,7 @@ const ListarHabilitaciones = ({
     const aplicarFiltro = async () => {
       setIsLoading(true);
       try {
-        const result = await postHabilitaciones(transformarFiltro(filtroListado)).unwrap();
+        const result = await postHabilitaciones(filtroListado).unwrap();
         if (!cancelado) setDatos(result || []);
       } catch (err) {
         console.error('Error fetching habilitaciones:', err);
@@ -81,7 +71,7 @@ const ListarHabilitaciones = ({
     if (!filtroListado || Object.keys(filtroListado).length === 0) {
       return Promise.resolve();
     }
-    return postHabilitaciones(transformarFiltro(filtroListado))
+    return postHabilitaciones(filtroListado)
       .unwrap()
       .then((result) => setDatos(result || []))
       .catch((err) => console.error('Error recargando habilitaciones:', err));

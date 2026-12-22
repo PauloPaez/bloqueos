@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import { Modal } from 'react-bootstrap';
 import {
-  CalendarDays,
   CalendarPlus,
   CircleAlert,
   LockKeyhole,
@@ -23,14 +22,8 @@ import {
 import { resetModulo, setModuloState } from '../../store/appSlice';
 import { PERIODOS, esClavePeriodoValida, separarPeriodo } from '../../common/periodos';
 import { formularioCampos } from './FormularioEditar';
-import { separadoresFormulario } from './formularioSeparadores';
 import { obtenerCamposAValidar } from './camposValidacion';
-import {
-  convertirFecha,
-  formatearEntradaFecha,
-  formatearFecha,
-  hoyEnArgentina,
-} from './fechas';
+import { hoyEnArgentina } from './fechas';
 import EstadoPeriodo from './EstadoPeriodo';
 
 const obtenerDetalleError = (error, fallback) => {
@@ -59,7 +52,7 @@ const construirValoresDesdeFila = (fila) => {
   formularioCampos.forEach((field) => {
     if (field.placeholder === 'no_visible' || field.name === 'periodo') return;
     if (field.type === 'date') {
-      base[field.name] = formatearFecha(fila[field.name]);
+      base[field.name] = fila[field.name] ? String(fila[field.name]).split('T')[0] : '';
     } else if (field.type === 'checkbox') {
       base[field.name] = Boolean(fila[field.name]);
     } else {
@@ -71,52 +64,6 @@ const construirValoresDesdeFila = (fila) => {
     mesPeriodo: partes ? partes.clave : '',
     anioPeriodo: partes ? partes.anio : '',
   };
-};
-
-const CampoFecha = ({ id, label, placeholder, value, disabled, min, onChange }) => {
-  const pickerRef = useRef(null);
-
-  const abrirCalendario = () => {
-    const picker = pickerRef.current;
-    if (picker?.showPicker) picker.showPicker();
-    else picker?.click();
-  };
-
-  return (
-    <div className="hab-date-picker">
-      <input
-        id={id}
-        type="text"
-        inputMode="numeric"
-        maxLength={10}
-        placeholder={placeholder || 'dd/mm/aaaa'}
-        className="form-control hab-control hab-date-input"
-        value={value ?? ''}
-        disabled={disabled}
-        onChange={(event) => onChange(formatearEntradaFecha(event.target.value))}
-      />
-      <input
-        type="date"
-        className="hab-date-native"
-        tabIndex={-1}
-        aria-hidden="true"
-        min={min}
-        disabled={disabled}
-        ref={pickerRef}
-        value={convertirFecha(value)}
-        onChange={(event) => onChange(formatearFecha(event.target.value))}
-      />
-      <button
-        type="button"
-        className="hab-date-button"
-        disabled={disabled}
-        onClick={abrirCalendario}
-        aria-label={`Elegir ${label.toLowerCase()}`}
-      >
-        <CalendarDays size={16} aria-hidden="true" />
-      </button>
-    </div>
-  );
 };
 
 const EditarHabilitaciones = ({
@@ -148,7 +95,6 @@ const EditarHabilitaciones = ({
   const ocupado = cargando || actualizando || reabriendo || eliminando;
 
   const {
-    control,
     register,
     handleSubmit,
     reset,
@@ -185,11 +131,7 @@ const EditarHabilitaciones = ({
     return () => subscription.unsubscribe();
   }, [watch]);
 
-  const camposVisibles = formularioCampos.filter((field) => {
-    if (field.placeholder === 'no_visible') return false;
-    if (['activo', 'cerrado'].includes(field.name) && !esEdicion) return false;
-    return true;
-  });
+  const camposVisibles = formularioCampos.filter((field) => field.placeholder !== 'no_visible');
 
   const controlDatosFormulario = (habilitaciones) => {
     const camposAValidar = obtenerCamposAValidar();
@@ -222,22 +164,6 @@ const EditarHabilitaciones = ({
       const habilitaciones = { ...origen };
       if (typeof habilitaciones.rol === 'string') {
         habilitaciones.rol = habilitaciones.rol.trim();
-      }
-
-      // Valida y convierte todos los campos de fecha visibles de dd/mm/aaaa a YYYY-MM-DD.
-      for (const field of camposVisibles) {
-        if (field.type !== 'date') continue;
-        const textoFecha = String(habilitaciones[field.name] ?? '').trim();
-        if (!textoFecha) {
-          habilitaciones[field.name] = '';
-          continue;
-        }
-        const fechaIso = convertirFecha(textoFecha);
-        if (!fechaIso) {
-          setErrorCarga('Ingresá fechas válidas en formato dd/mm/aaaa.');
-          return;
-        }
-        habilitaciones[field.name] = fechaIso;
       }
 
       if (!habilitaciones.fecha_cierre || !habilitaciones.hora_cierre) {
@@ -417,7 +343,47 @@ const EditarHabilitaciones = ({
           <fieldset className="hab-fieldset" disabled={ocupado || soloLectura}>
             <div className="hab-form-grid">
               {camposVisibles.map((field) => {
-                const separador = separadoresFormulario.find((s) => s.before === field.name);
+                if (field.name === 'periodo' || field.type === 'periodo') {
+                  return (
+                    <div key={field.name} className="hab-field hab-periodo-grid">
+                      <div className="hab-field-inner">
+                        <label className="hab-label" htmlFor="habilitaciones-mes">
+                          Mes / Aguinaldo
+                        </label>
+                        <select
+                          id="habilitaciones-mes"
+                          className="form-select hab-control"
+                          disabled={esEdicion}
+                          {...register('mesPeriodo')}
+                        >
+                          <option value="">Seleccionar</option>
+                          {PERIODOS.map(({ clave, etiqueta }) => (
+                            <option key={clave} value={clave}>
+                              {etiqueta}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="hab-field-inner">
+                        <label className="hab-label" htmlFor="habilitaciones-anio">
+                          Año
+                        </label>
+                        <input
+                          id="habilitaciones-anio"
+                          type="number"
+                          min="2000"
+                          max="2099"
+                          step="1"
+                          placeholder="YYYY"
+                          className="form-control hab-control"
+                          disabled={esEdicion}
+                          {...register('anioPeriodo')}
+                        />
+                      </div>
+                    </div>
+                  );
+                }
+
                 const claseCampo = [
                   'hab-field',
                   field.name === 'fecha_cierre' && 'hab-field-cierre-fecha',
@@ -427,131 +393,61 @@ const EditarHabilitaciones = ({
                   .join(' ');
                 const campoId = `hab-${field.name}`;
 
-                return (
-                  <React.Fragment key={field.name}>
-                    {separador && (
-                      <div className="hab-separator">
-                        <hr />
-                        {separador.label && (
-                          <div className="hab-separator-label">{separador.label}</div>
-                        )}
-                      </div>
-                    )}
+                if (field.type === 'select') {
+                  return (
+                    <div key={field.name} className={claseCampo}>
+                      <label className="hab-label" htmlFor={campoId}>
+                        {field.label}
+                      </label>
+                      <select
+                        id={campoId}
+                        className="form-select hab-control"
+                        disabled={Boolean(field.disabled)}
+                        {...register(`habilitaciones.0.${field.name}`)}
+                      >
+                        <option value="">Seleccione {field.label.toLowerCase()}</option>
+                        {(field.options || []).map((opcion) => (
+                          <option key={opcion} value={opcion}>
+                            {opcion}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                }
 
-                    {field.name === 'periodo' || field.type === 'periodo' ? (
-                      <div className="hab-field hab-periodo-grid">
-                        <div className="hab-field-inner">
-                          <label className="hab-label" htmlFor="habilitaciones-mes">
-                            Mes / Aguinaldo
-                          </label>
-                          <select
-                            id="habilitaciones-mes"
-                            className="form-select hab-control"
-                            disabled={esEdicion}
-                            {...register('mesPeriodo')}
-                          >
-                            <option value="">Seleccionar</option>
-                            {PERIODOS.map(({ clave, etiqueta }) => (
-                              <option key={clave} value={clave}>
-                                {etiqueta}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="hab-field-inner">
-                          <label className="hab-label" htmlFor="habilitaciones-anio">
-                            Año
-                          </label>
-                          <Controller
-                            name="anioPeriodo"
-                            control={control}
-                            render={({ field: { value, onChange } }) => (
-                              <input
-                                id="habilitaciones-anio"
-                                type="text"
-                                inputMode="numeric"
-                                maxLength={4}
-                                placeholder="AAAA"
-                                className="form-control hab-control"
-                                disabled={esEdicion || ocupado || soloLectura}
-                                value={value ?? ''}
-                                onChange={(event) =>
-                                  onChange(event.target.value.replace(/\D/g, '').slice(0, 4))
-                                }
-                              />
-                            )}
-                          />
-                        </div>
-                      </div>
-                    ) : field.type === 'date' ? (
-                      <div className={claseCampo}>
-                        <label className="hab-label" htmlFor={campoId}>
-                          {field.label}
-                        </label>
-                        <Controller
-                          name={`habilitaciones.0.${field.name}`}
-                          control={control}
-                          render={({ field: { value, onChange } }) => (
-                            <CampoFecha
-                              id={campoId}
-                              label={field.label}
-                              placeholder={field.placeholder}
-                              value={value}
-                              disabled={Boolean(field.disabled) || ocupado || soloLectura}
-                              min={field.name === 'fecha_cierre' ? hoyEnArgentina() : undefined}
-                              onChange={onChange}
-                            />
-                          )}
-                        />
-                      </div>
-                    ) : field.type === 'select' ? (
-                      <div className={claseCampo}>
-                        <label className="hab-label" htmlFor={campoId}>
-                          {field.label}
-                        </label>
-                        <select
-                          id={campoId}
-                          className="form-select hab-control"
-                          disabled={Boolean(field.disabled)}
-                          {...register(`habilitaciones.0.${field.name}`)}
-                        >
-                          <option value="">Seleccione {field.label.toLowerCase()}</option>
-                          {(field.options || []).map((opcion) => (
-                            <option key={opcion} value={opcion}>
-                              {opcion}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ) : field.type === 'checkbox' ? (
-                      <div className={`${claseCampo} hab-switch-row`}>
-                        <label className="hab-label" htmlFor={campoId}>
-                          {field.label}
-                        </label>
-                        <input
-                          id={campoId}
-                          type="checkbox"
-                          className="form-check-input hab-switch"
-                          disabled={Boolean(field.disabled)}
-                          {...register(`habilitaciones.0.${field.name}`)}
-                        />
-                      </div>
-                    ) : (
-                      <div className={claseCampo}>
-                        <label className="hab-label" htmlFor={campoId}>
-                          {field.label}
-                        </label>
-                        <input
-                          id={campoId}
-                          type={field.type === 'list' ? 'text' : field.type}
-                          className="form-control hab-control"
-                          placeholder={field.placeholder !== 'no_visible' ? field.placeholder : undefined}
-                          disabled={Boolean(field.disabled)}
-                          {...register(`habilitaciones.0.${field.name}`)}
-                        />
-                      </div>
-                    )}
-                  </React.Fragment>
+                if (field.type === 'checkbox') {
+                  return (
+                    <div key={field.name} className={`${claseCampo} hab-switch-row`}>
+                      <label className="hab-label" htmlFor={campoId}>
+                        {field.label}
+                      </label>
+                      <input
+                        id={campoId}
+                        type="checkbox"
+                        className="form-check-input hab-switch"
+                        disabled={Boolean(field.disabled)}
+                        {...register(`habilitaciones.0.${field.name}`)}
+                      />
+                    </div>
+                  );
+                }
+
+                return (
+                  <div key={field.name} className={claseCampo}>
+                    <label className="hab-label" htmlFor={campoId}>
+                      {field.label}
+                    </label>
+                    <input
+                      id={campoId}
+                      type={field.type === 'list' ? 'text' : field.type}
+                      className="form-control hab-control"
+                      placeholder={field.placeholder !== 'no_visible' ? field.placeholder : undefined}
+                      min={field.name === 'fecha_cierre' ? hoyEnArgentina() : undefined}
+                      disabled={Boolean(field.disabled)}
+                      {...register(`habilitaciones.0.${field.name}`)}
+                    />
+                  </div>
                 );
               })}
             </div>
@@ -677,7 +573,7 @@ const EditarHabilitaciones = ({
             Solo se puede reabrir si las acreditaciones de {codigoPeriodo} siguen cargadas en
             Acreditaciones. Al reabrir, se eliminarán los archivos TXT generados y el histórico de
             bloqueados de este cierre, conservando las acreditaciones actuales para corregirlas y
-            volver a cerrar. Recordá actualizar la fecha de cierre si el plazo ya venció.
+            volver a cerrar.
           </p>
           <div className="hab-modal-footer">
             <button

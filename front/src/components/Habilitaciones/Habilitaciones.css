@@ -81,13 +81,9 @@
   gap: 1.125rem 0.75rem;
 }
 
-.hab-field,
-.hab-separator {
+.hab-field {
   grid-column: 1 / -1;
   min-width: 0;
-}
-
-.hab-field {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -141,49 +137,6 @@
   opacity: 0.85;
 }
 
-/* Campo fecha dd/mm/aaaa con selector nativo */
-.hab-date-picker {
-  position: relative;
-}
-
-.hab-date-input {
-  padding-right: 2.35rem;
-}
-
-.hab-date-native {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.hab-date-button {
-  position: absolute;
-  top: 50%;
-  right: 0.4rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.3rem;
-  border: 0;
-  border-radius: 0.35rem;
-  background: transparent;
-  color: #52525b;
-  transform: translateY(-50%);
-  cursor: pointer;
-}
-
-.hab-date-button:hover:not(:disabled) {
-  background-color: rgba(0, 0, 0, 0.05);
-  color: #030213;
-}
-
-.hab-date-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 .hab-switch-row {
   flex-direction: row;
   align-items: center;
@@ -196,22 +149,6 @@
   height: 1.25rem;
   margin: 0;
   cursor: pointer;
-}
-
-.hab-separator hr {
-  margin: 0;
-  border-color: #e9ecef;
-  opacity: 1;
-}
-
-.hab-separator-label {
-  margin-top: 0.5rem;
-  color: #717182;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-align: center;
-  text-transform: uppercase;
 }
 
 .hab-error {
