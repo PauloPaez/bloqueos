@@ -1,0 +1,655 @@
+/* ===== CONTENEDOR DE PANTALLA ===== */
+.hab-pagina {
+  min-height: calc(100vh - 57px);
+  padding: 1.5rem 2rem 2rem;
+  background-color: #f5f7fa;
+  color: #18181b;
+  box-sizing: border-box;
+}
+
+.hab-layout {
+  display: grid;
+  grid-template-columns: minmax(21rem, 30%) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+/* ===== TARJETAS ===== */
+.hab-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.hab-card-tabla {
+  container-type: inline-size;
+}
+
+.hab-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.hab-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  background-color: #f3f3f5;
+  color: #030213;
+}
+
+.hab-card-title {
+  margin: 0;
+  color: #212529;
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.5;
+  outline: none;
+  scroll-margin-top: 1.5rem;
+}
+
+/* ===== PANEL IZQUIERDO (FORMULARIO) ===== */
+.hab-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem;
+}
+
+.hab-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hab-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5rem;
+  gap: 1.125rem 0.75rem;
+}
+
+.hab-field,
+.hab-separator {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.hab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.hab-field-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+/* Cuando fecha_cierre y hora_cierre son contiguos, comparten la misma fila */
+.hab-field-cierre-fecha:has(+ .hab-field-cierre-hora) {
+  grid-column: 1 / 2;
+}
+
+.hab-field-cierre-fecha + .hab-field-cierre-hora {
+  grid-column: 2 / 3;
+}
+
+.hab-periodo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36%;
+  gap: 0.75rem;
+}
+
+.hab-label {
+  margin: 0;
+  color: #030213;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.hab-control {
+  min-height: 38px;
+  border-color: #e9ecef;
+  background-color: #f3f3f5;
+}
+
+.hab-control:focus {
+  border-color: #86b7fe;
+  background-color: #f3f3f5;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+}
+
+.hab-control:disabled {
+  background-color: #f8f9fa;
+  border-color: #e9ecef;
+  color: #6c757d;
+  opacity: 0.85;
+}
+
+/* Campo fecha dd/mm/aaaa con selector nativo */
+.hab-date-picker {
+  position: relative;
+}
+
+.hab-date-input {
+  padding-right: 2.35rem;
+}
+
+.hab-date-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hab-date-button {
+  position: absolute;
+  top: 50%;
+  right: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: #52525b;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.hab-date-button:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: #030213;
+}
+
+.hab-date-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hab-switch-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+}
+
+.hab-switch {
+  width: 2.25rem;
+  height: 1.25rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.hab-separator hr {
+  margin: 0;
+  border-color: #e9ecef;
+  opacity: 1;
+}
+
+.hab-separator-label {
+  margin-top: 0.5rem;
+  color: #717182;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.hab-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.hab-form-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid #e9ecef;
+}
+
+.hab-footer-note {
+  margin: 0;
+  color: #52525b;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.hab-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hab-btn-primary,
+.hab-btn-outline,
+.hab-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.hab-btn-primary {
+  background-color: #030213;
+  border-color: #030213;
+  color: #ffffff;
+}
+
+.hab-btn-primary:hover:not(:disabled) {
+  background-color: #1f1f2b;
+  border-color: #1f1f2b;
+}
+
+.hab-btn-outline {
+  color: #212529;
+  border-color: #dee2e6;
+  background-color: #ffffff;
+}
+
+.hab-btn-outline:hover:not(:disabled) {
+  background-color: #f8f9fa;
+  border-color: #adb5bd;
+  color: #030213;
+}
+
+.hab-btn-grow {
+  flex: 1 1 auto;
+}
+
+/* Zona destructiva: reemplaza el checkbox Activo */
+.hab-danger-zone {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid #e9ecef;
+  background-color: #fcfcfd;
+}
+
+.hab-danger-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b91c1c;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hab-danger-link:hover:not(:disabled) {
+  color: #991b1b;
+  text-decoration: underline;
+}
+
+.hab-danger-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hab-danger-description {
+  margin: 0.35rem 0 0;
+  color: #717182;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ===== ESTADOS (PILLS) ===== */
+.hab-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.2rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.hab-estado-abierto {
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+
+.hab-estado-cerrado {
+  background-color: #f3f3f5;
+  color: #52525b;
+}
+
+.hab-estado-inactivo {
+  border: 1px solid #dee2e6;
+  background-color: #f8f9fa;
+  color: #717182;
+}
+
+/* ===== PANEL DERECHO (FILTRO + TABLA) ===== */
+.hab-filtro {
+  padding: 1rem 1.25rem;
+}
+
+.hab-filtro .generic-filter {
+  margin-bottom: 0 !important;
+}
+
+.hab-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 3rem 1rem;
+  border-top: 1px solid #e9ecef;
+  color: #717182;
+}
+
+.hab-table-container {
+  max-height: 540px;
+}
+
+/* Pisa min-width: max-content de tables.css para que la tabla ocupe el ancho de la tarjeta */
+.hab-tabla {
+  min-width: 100%;
+}
+
+.hab-tabla .sticky-header {
+  background-color: #f8f9fa;
+}
+
+.hab-tabla .sticky-header th {
+  height: 2.5rem;
+  padding: 0 0.875rem;
+  border-top: 1px solid #e9ecef;
+  border-bottom: 1px solid #dee2e6;
+  color: #212529;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hab-tabla td {
+  height: 3.5rem;
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid #e9ecef;
+  vertical-align: middle;
+}
+
+.hab-tabla th:first-child,
+.hab-tabla td:first-child {
+  padding-left: 1.25rem;
+}
+
+.hab-tabla th:last-child,
+.hab-tabla td:last-child {
+  padding-right: 1.25rem;
+}
+
+.hab-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.hab-periodo-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #18181b;
+  font-size: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: inherit;
+}
+
+.hab-periodo-btn:focus-visible {
+  outline: 2px solid #030213;
+  outline-offset: 2px;
+  border-radius: 0.2rem;
+}
+
+.hab-periodo-btn-activo {
+  color: #030213;
+}
+
+.hab-periodo-texto {
+  color: #18181b;
+  font-weight: 600;
+}
+
+.hab-area-compacta {
+  display: none;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #717182;
+  font-size: 0.875rem;
+}
+
+.hab-col-area {
+  max-width: 13rem;
+  color: #52525b;
+}
+
+.hab-cierre-hora {
+  display: block;
+  color: #717182;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.hab-col-chevron {
+  width: 2.5rem;
+  text-align: right;
+}
+
+.hab-chevron {
+  color: #a1a1aa;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.hab-tabla tbody tr:hover {
+  cursor: default;
+  background-color: transparent;
+}
+
+.hab-tabla tbody tr.hab-fila-editable:hover {
+  cursor: pointer;
+  background-color: #f8f9fa;
+}
+
+.hab-tabla tbody tr.hab-fila-editable:hover .hab-chevron {
+  color: #030213;
+  transform: translateX(2px);
+}
+
+.hab-tabla tbody tr.hab-fila-activa,
+.hab-tabla tbody tr.hab-fila-activa:hover {
+  background-color: #f1f3f5;
+  box-shadow: inset 3px 0 0 #030213;
+}
+
+.hab-chevron-activo {
+  color: #030213;
+}
+
+.hab-tabla tbody tr.hab-fila-inactiva td {
+  color: #9f9fa9;
+}
+
+.hab-tabla tbody tr.hab-fila-inactiva .hab-periodo-btn,
+.hab-tabla tbody tr.hab-fila-inactiva .hab-periodo-texto {
+  color: #717182;
+}
+
+.hab-tabla tbody tr.hab-fila-vacia td {
+  height: auto;
+  border-bottom: 0;
+}
+
+.hab-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1rem;
+  color: #717182;
+  white-space: normal;
+  text-align: center;
+}
+
+.hab-vacio svg {
+  opacity: 0.6;
+}
+
+.hab-vacio p {
+  margin: 0;
+}
+
+.hab-vacio-link {
+  color: #030213;
+}
+
+.hab-table-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid #e9ecef;
+  background-color: #fafafa;
+  color: #717182;
+}
+
+.hab-footer-filtros {
+  font-size: 0.875rem;
+}
+
+/* ===== MODALES DE CONFIRMACIÓN ===== */
+.hab-modal-content {
+  border: 1px solid #dee2e6;
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.14);
+}
+
+.hab-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+.hab-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: #030213;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.hab-modal-danger-icon {
+  flex-shrink: 0;
+  color: #dc2626;
+}
+
+.hab-modal-description {
+  margin: 0;
+  color: #52525b;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.hab-modal-confirm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.hab-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.hab-btn-danger {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.hab-btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+  border-color: #b91c1c;
+}
+
+/* ===== ADAPTACIÓN DE COLUMNAS SEGÚN ANCHO DE TARJETA ===== */
+@container (max-width: 640px) {
+  .hab-col-area {
+    display: none;
+  }
+
+  .hab-area-compacta {
+    display: block;
+  }
+}
+
+@container (max-width: 500px) {
+  .hab-col-pago {
+    display: none;
+  }
+}
+
+@container (max-width: 380px) {
+  .hab-col-cierre {
+    display: none;
+  }
+}
+
+/* ===== RESPONSIVE GENERAL ===== */
+@media (max-width: 991px) {
+  .hab-pagina {
+    padding: 1.25rem 1rem 1.5rem;
+  }
+
+  .hab-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 575px) {
+  .hab-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .hab-modal-footer button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .hab-field-cierre-fecha:has(+ .hab-field-cierre-hora),
+  .hab-field-cierre-fecha + .hab-field-cierre-hora {
+    grid-column: 1 / -1;
+  }
+}

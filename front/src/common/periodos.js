@@ -6,13 +6,13 @@ export const PERIODOS = [
   { clave: 'ABRIL', etiqueta: 'Abril' },
   { clave: 'MAYO', etiqueta: 'Mayo' },
   { clave: 'JUNIO', etiqueta: 'Junio' },
-  { clave: 'AGUI1S', etiqueta: '1° Aguinaldo (AGUI1S)' },
   { clave: 'JULIO', etiqueta: 'Julio' },
   { clave: 'AGOSTO', etiqueta: 'Agosto' },
-  { clave: 'SETIEMBRE', etiqueta: 'Septiembre' },
+  { clave: 'SETIEMBRE', etiqueta: 'Setiembre' },
   { clave: 'OCTUBRE', etiqueta: 'Octubre' },
   { clave: 'NOVIEMBRE', etiqueta: 'Noviembre' },
   { clave: 'DICIEMBRE', etiqueta: 'Diciembre' },
+  { clave: 'AGUI1S', etiqueta: '1° Aguinaldo (AGUI1S)' },
   { clave: 'AGUI2S', etiqueta: '2° Aguinaldo (AGUI2S)' },
 ];
 
