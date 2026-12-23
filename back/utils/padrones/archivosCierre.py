@@ -92,10 +92,10 @@ def guardar_txt_sftp(periodo, archivos):
                 info = sftp.stat(carpeta)
             except FileNotFoundError:
                 sftp.mkdir(carpeta)
+                sftp.chmod(carpeta, PERMISOS_SALIDA)
             else:
                 if not stat.S_ISDIR(info.st_mode):
                     raise ValueError(f"No es un directorio: {carpeta}")
-            sftp.chmod(carpeta, PERMISOS_SALIDA)
         # Con el período abierto, cualquier TXT previo es inválido: se reemplaza por los nuevos.
         borrar_txt_remotos(sftp, destino, periodo)
         try:
