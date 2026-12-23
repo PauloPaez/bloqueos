@@ -89,10 +89,11 @@ const EditarHabilitaciones = ({
   const cargaEnCurso = useRef(false);
   const [eliminando, setEliminando] = useState(false);
   const [errorCarga, setErrorCarga] = useState('');
-  const [modalActivo, setModalActivo] = useState(null); // 'reabrir' | 'eliminar' | null
+  const [modal, setModal] = useState({ abierto: false, tipo: 'reabrir' });
   const [codigoConfirmacion, setCodigoConfirmacion] = useState('');
 
   const ocupado = cargando || actualizando || reabriendo || eliminando;
+  const cerrarModal = () => setModal((prev) => ({ ...prev, abierto: false }));
 
   const {
     register,
@@ -110,7 +111,7 @@ const EditarHabilitaciones = ({
 
   useEffect(() => {
     setErrorCarga('');
-    setModalActivo(null);
+    setModal((prev) => ({ ...prev, abierto: false }));
     setCodigoConfirmacion('');
     reset(filaSeleccionada?.id ? construirValoresDesdeFila(filaSeleccionada) : construirValoresVacios());
   }, [filaSeleccionada, reset]);
@@ -151,7 +152,7 @@ const EditarHabilitaciones = ({
 
       // El período solo se define al crear; PERIODOAA representa años 2000 a 2099.
       if (!esEdicion && (!esClavePeriodoValida(mesPeriodo) || !/^20\d{2}$/.test(anioTexto))) {
-        setErrorCarga('Seleccioná el mes o aguinaldo e ingresá un año entre 2000 y 2099.');
+        setErrorCarga('Seleccioná el mes o aguinaldo e ingresá un año.');
         return;
       }
 
@@ -259,7 +260,7 @@ const EditarHabilitaciones = ({
     setErrorCarga('');
     try {
       const resultado = await reabrirHabilitacion(filaSeleccionada.id).unwrap();
-      setModalActivo(null);
+      cerrarModal();
       const filaReabierta = { ...filaSeleccionada, cerrado: false };
       dispatch(setModuloState({
         modulo: 'habilitaciones',
@@ -269,7 +270,7 @@ const EditarHabilitaciones = ({
         resultado?.message || `Período ${codigoPeriodo} reabierto. Actualizá la fecha de cierre si venció.`,
       );
     } catch (error) {
-      setModalActivo(null);
+      cerrarModal();
       setErrorCarga(
         obtenerDetalleError(error, 'No se pudo reabrir el período. Reintentá la operación.'),
       );
@@ -291,7 +292,7 @@ const EditarHabilitaciones = ({
         empresa: user.empresa,
         login: user.login,
       }).unwrap();
-      setModalActivo(null);
+      cerrarModal();
       setCodigoConfirmacion('');
       dispatch(resetModulo({ modulo: 'habilitaciones' }));
       reset(construirValoresVacios());
@@ -299,7 +300,7 @@ const EditarHabilitaciones = ({
         description: 'La habilitación quedó desactivada. Podés volver a crear el período para recargar los archivos.',
       });
     } catch (error) {
-      setModalActivo(null);
+      cerrarModal();
       setErrorCarga(
         obtenerDetalleError(error, 'No se pudo eliminar la carga del período. Reintentá la operación.'),
       );
@@ -307,6 +308,28 @@ const EditarHabilitaciones = ({
       setEliminando(false);
     }
   };
+
+  const esEliminar = modal.tipo === 'eliminar';
+  const procesandoModal = esEliminar ? eliminando : reabriendo;
+  const configModal = esEliminar
+    ? {
+        titulo: `¿Eliminar ${codigoPeriodo}?`,
+        descripcion: `Se desactivará la habilitación de ${codigoPeriodo}${
+          filaSeleccionada?.rol ? ` (${filaSeleccionada.rol})` : ''
+        } y dejará de estar disponible para operar o cerrar en Acreditaciones. Esta acción no se puede revertir. Si volvés a crear el período, se descargarán nuevamente los archivos del SFTP y se reemplazarán las acreditaciones cargadas.`,
+        textoBoton: eliminando ? 'Eliminando…' : 'Eliminar',
+        claseBoton: 'btn btn-danger hab-btn-danger',
+        deshabilitado: !codigoCoincide || eliminando,
+        onConfirmar: handleConfirmarEliminar,
+      }
+    : {
+        titulo: `¿Reabrir ${codigoPeriodo}?`,
+        descripcion: `Solo se puede reabrir si las acreditaciones de ${codigoPeriodo} siguen cargadas en Acreditaciones. Al reabrir, se eliminarán los archivos TXT generados y el histórico de bloqueados de este cierre, conservando las acreditaciones actuales para corregirlas y volver a cerrar.`,
+        textoBoton: reabriendo ? 'Reabriendo…' : 'Reabrir período',
+        claseBoton: 'btn btn-dark hab-btn-primary',
+        deshabilitado: reabriendo,
+        onConfirmar: handleConfirmarReabrir,
+      };
 
   const IconoCabecera = soloLectura ? LockKeyhole : esEdicion ? PencilLine : CalendarPlus;
   const tituloCabecera = soloLectura
@@ -493,7 +516,7 @@ const EditarHabilitaciones = ({
                     type="button"
                     className="btn btn-dark hab-btn-primary hab-btn-grow"
                     disabled={ocupado}
-                    onClick={() => setModalActivo('reabrir')}
+                    onClick={() => setModal({ abierto: true, tipo: 'reabrir' })}
                   >
                     <LockKeyholeOpen size={16} aria-hidden="true" />
                     {reabriendo ? 'Reabriendo…' : 'Reabrir período'}
@@ -541,7 +564,7 @@ const EditarHabilitaciones = ({
               disabled={ocupado}
               onClick={() => {
                 setCodigoConfirmacion('');
-                setModalActivo('eliminar');
+                setModal({ abierto: true, tipo: 'eliminar' });
               }}
             >
               <Trash2 size={16} aria-hidden="true" />
@@ -557,97 +580,55 @@ const EditarHabilitaciones = ({
       </section>
 
       <Modal
-        show={modalActivo === 'reabrir'}
-        onHide={() => !reabriendo && setModalActivo(null)}
-        backdrop={reabriendo ? 'static' : true}
-        keyboard={!reabriendo}
+        show={modal.abierto}
+        onHide={() => !procesandoModal && cerrarModal()}
+        backdrop={procesandoModal ? 'static' : true}
+        keyboard={!procesandoModal}
         centered
         contentClassName="hab-modal-content"
-        aria-labelledby="hab-reabrir-titulo"
+        aria-labelledby="hab-modal-titulo"
       >
         <Modal.Body className="hab-modal-body">
-          <h3 id="hab-reabrir-titulo" className="hab-modal-title">
-            ¿Reabrir {codigoPeriodo}?
+          <h3 id="hab-modal-titulo" className="hab-modal-title">
+            {esEliminar && (
+              <CircleAlert size={20} className="hab-modal-danger-icon" aria-hidden="true" />
+            )}
+            {configModal.titulo}
           </h3>
-          <p className="hab-modal-description">
-            Solo se puede reabrir si las acreditaciones de {codigoPeriodo} siguen cargadas en
-            Acreditaciones. Al reabrir, se eliminarán los archivos TXT generados y el histórico de
-            bloqueados de este cierre, conservando las acreditaciones actuales para corregirlas y
-            volver a cerrar.
-          </p>
+          <p className="hab-modal-description">{configModal.descripcion}</p>
+          {esEliminar && (
+            <div className="hab-modal-confirm-field">
+              <label htmlFor="hab-confirm-codigo" className="hab-label">
+                Escribí <strong>{textoConfirmacion}</strong> para confirmar.
+              </label>
+              <input
+                id="hab-confirm-codigo"
+                type="text"
+                autoComplete="off"
+                className="form-control hab-control"
+                placeholder={textoConfirmacion}
+                value={codigoConfirmacion}
+                disabled={eliminando}
+                onChange={(event) => setCodigoConfirmacion(event.target.value)}
+              />
+            </div>
+          )}
           <div className="hab-modal-footer">
             <button
               type="button"
               className="btn btn-outline-dark hab-btn-outline"
-              disabled={reabriendo}
-              onClick={() => setModalActivo(null)}
+              disabled={procesandoModal}
+              onClick={cerrarModal}
             >
               Cancelar
             </button>
             <button
               type="button"
-              className="btn btn-dark hab-btn-primary"
-              disabled={reabriendo}
-              onClick={handleConfirmarReabrir}
+              className={configModal.claseBoton}
+              disabled={configModal.deshabilitado}
+              onClick={configModal.onConfirmar}
             >
-              {reabriendo ? 'Reabriendo…' : 'Reabrir período'}
-            </button>
-          </div>
-        </Modal.Body>
-      </Modal>
-
-      <Modal
-        show={modalActivo === 'eliminar'}
-        onHide={() => !eliminando && setModalActivo(null)}
-        backdrop={eliminando ? 'static' : true}
-        keyboard={!eliminando}
-        centered
-        contentClassName="hab-modal-content"
-        aria-labelledby="hab-eliminar-titulo"
-      >
-        <Modal.Body className="hab-modal-body">
-          <h3 id="hab-eliminar-titulo" className="hab-modal-title hab-modal-title-danger">
-            <CircleAlert size={20} className="hab-modal-danger-icon" aria-hidden="true" />
-            ¿Eliminar {codigoPeriodo}?
-          </h3>
-          <p className="hab-modal-description">
-            Se desactivará la habilitación de {codigoPeriodo}
-            {filaSeleccionada?.rol ? ` (${filaSeleccionada.rol})` : ''} y dejará de estar
-            disponible para operar o cerrar en Acreditaciones. Esta acción no se puede revertir.
-            Si volvés a crear el período, se descargarán nuevamente los
-            archivos del SFTP y se reemplazarán las acreditaciones cargadas.
-          </p>
-          <div className="hab-modal-confirm-field">
-            <label htmlFor="hab-confirm-codigo" className="hab-label">
-              Escribí <strong>{textoConfirmacion}</strong> para confirmar.
-            </label>
-            <input
-              id="hab-confirm-codigo"
-              type="text"
-              autoComplete="off"
-              className="form-control hab-control"
-              placeholder={textoConfirmacion}
-              value={codigoConfirmacion}
-              disabled={eliminando}
-              onChange={(event) => setCodigoConfirmacion(event.target.value)}
-            />
-          </div>
-          <div className="hab-modal-footer">
-            <button
-              type="button"
-              className="btn btn-outline-dark hab-btn-outline"
-              disabled={eliminando}
-              onClick={() => setModalActivo(null)}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger hab-btn-danger"
-              disabled={!codigoCoincide || eliminando}
-              onClick={handleConfirmarEliminar}
-            >
-              {eliminando ? 'Eliminando…' : 'Eliminar'}
+              {configModal.textoBoton}
             </button>
           </div>
         </Modal.Body>
